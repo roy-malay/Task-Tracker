@@ -10,9 +10,13 @@ app.use(express.json());
 
 app.get("/", (req, res) => res.json({ message: "API is running" }));
 app.use("/api/auth", require("./routes/auth"));
+app.use("/api/tasks", require("./routes/tasks"));
+app.use("/api/dashboard", require("./routes/dashboard"));
 
 // catches unexpected errors from any route
 app.use((err, req, res, next) => {
+  if (err.name === "ValidationError" || err.name === "CastError")
+    return res.status(400).json({ message: err.message });
   console.error(err);
   res.status(err.status || 500).json({ message: "Something went wrong" });
 });
