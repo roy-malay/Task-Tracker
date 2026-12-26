@@ -3,7 +3,7 @@
 A MERN app to manage daily tasks.
 
 ## Live Links
-- Frontend: https://YOUR-VERCEL-LINK.vercel.app
+- Frontend: https://task-tracker-three-amber.vercel.app
 - Backend: https://task-tracker-3uin.onrender.com
 
 > The backend uses Render's free plan, so the first request after inactivity can take about a minute.
