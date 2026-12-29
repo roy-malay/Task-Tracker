@@ -3,14 +3,19 @@ const Task = require("../models/Task");
 const auth = require("../middleware/auth");
 
 router.get("/stats", auth, async (req, res) => {
-  const count = (status) =>
-    Task.countDocuments({ user: req.userId, ...(status && { status }) });
+  const count = (extra = {}) => Task.countDocuments({ user: req.userId, ...extra });
 
-  const [total, pending, inProgress, completed] = await Promise.all([
-    count(), count("Pending"), count("In Progress"), count("Completed"),
+  const [total, pending, inProgress, completed, low, medium, high] = await Promise.all([
+    count(),
+    count({ status: "Pending" }),
+    count({ status: "In Progress" }),
+    count({ status: "Completed" }),
+    count({ priority: "Low" }),
+    count({ priority: "Medium" }),
+    count({ priority: "High" }),
   ]);
 
-  res.json({ total, pending, inProgress, completed });
+  res.json({ total, pending, inProgress, completed, low, medium, high });
 });
 
 module.exports = router;
