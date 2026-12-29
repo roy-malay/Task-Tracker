@@ -1,29 +1,63 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Check, Eye, EyeOff, Loader2, Lock, Mail, User } from "lucide-react";
+import { Check, CircleAlert, Eye, EyeOff, Loader2, Lock, Mail, User } from "lucide-react";
 import api from "../api";
 
 const empty = { name: "", email: "", password: "" };
 
+// message shown under a field
+function FieldError({ text }) {
+  if (!text) return null;
+  return (
+    <p role="alert" className="mt-2 flex items-center gap-2 rounded-lg bg-red-50 px-3 py-2 text-xs font-medium text-red-600">
+      <CircleAlert size={14} className="shrink-0" /> {text}
+    </p>
+  );
+}
+
+function validate(form, isRegister) {
+  const errors = {};
+  if (isRegister && !form.name.trim()) errors.name = "Please enter your name.";
+  if (!form.email.trim()) errors.email = "Please enter your email.";
+  else if (!/^\S+@\S+\.\S+$/.test(form.email.trim())) errors.email = "Enter a valid email, like name@example.com.";
+  if (!form.password) errors.password = "Please enter your password.";
+  else if (isRegister && (form.password.length < 6 || !/\d/.test(form.password) || !/[^A-Za-z0-9]/.test(form.password)))
+    errors.password = "Use at least 6 characters, with a number and a special character.";
+  return errors;
+}
+
 export default function AuthPage({ isRegister }) {
   const [form, setForm] = useState(empty);
   const [error, setError] = useState("");
+  const [errors, setErrors] = useState({});
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const navigate = useNavigate();
 
-  const change = (e) => setForm({ ...form, [e.target.name]: e.target.value });
+  const change = (e) => {
+    setForm({ ...form, [e.target.name]: e.target.value });
+    setErrors({ ...errors, [e.target.name]: "" });
+    setError("");
+  };
 
   // clear the form when switching between login and register
   const reset = () => {
     setForm(empty);
     setError("");
+    setErrors({});
     setShowPassword(false);
   };
 
   const submit = async (e) => {
     e.preventDefault();
     setError("");
+    const found = validate(form, isRegister);
+    setErrors(found);
+    const first = Object.keys(found)[0];
+    if (first) {
+      e.target.elements[first].focus();
+      return;
+    }
     setLoading(true);
     try {
       const { data } = await api.post(isRegister ? "/auth/register" : "/auth/login", form);
@@ -39,6 +73,10 @@ export default function AuthPage({ isRegister }) {
 
   const input =
     "w-full rounded-xl border border-gray-300 bg-white py-3 pl-11 pr-3 outline-none transition hover:border-gray-500 focus:border-indigo-600 focus:ring-4 focus:ring-indigo-600/10";
+  const fieldClass = (name) =>
+    errors[name]
+      ? input.replaceAll("border-gray-300", "border-red-500").replaceAll("border-gray-500", "border-red-500").replaceAll("indigo-600", "red-500")
+      : input;
   const icon = "pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-gray-500";
   const slide =
     "transition-transform duration-1000 ease-[cubic-bezier(0.77,0,0.18,1)] motion-reduce:transition-none";
@@ -81,7 +119,7 @@ export default function AuthPage({ isRegister }) {
           </p>
         </div>
 
-        <form onSubmit={submit} className="-mt-12 w-[calc(100%-2rem)] max-w-md space-y-4 rounded-2xl bg-white p-6 shadow-lg transition-shadow duration-300 hover:shadow-2xl sm:p-8 lg:mt-0">
+        <form noValidate onSubmit={submit} className="-mt-12 w-[calc(100%-2rem)] max-w-md space-y-4 rounded-2xl bg-white p-6 shadow-lg transition-shadow duration-300 hover:shadow-2xl sm:p-8 lg:mt-0">
           <div key={isRegister ? "register" : "login"} className="animate-fade">
             <h1 className="text-3xl font-bold">{isRegister ? "Create account" : "Welcome back"}</h1>
             <p className="mt-1 text-gray-500">
@@ -89,42 +127,57 @@ export default function AuthPage({ isRegister }) {
             </p>
           </div>
 
-          {error && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-600">{error}</p>}
-
-          {isRegister && (
-            <div className="relative animate-fade">
-              <User size={18} className={icon} />
-              <input name="name" placeholder="Name" value={form.name} onChange={change} className={input} required />
+          {error && (
+            <div role="alert" className="flex animate-fade items-start gap-3 rounded-xl border border-red-200 border-l-4 border-l-red-500 bg-red-50 p-3 text-sm text-red-700">
+              <CircleAlert size={18} className="mt-0.5 shrink-0" />
+              <span className="font-medium">{error}</span>
             </div>
           )}
 
-          <div className="relative">
-            <Mail size={18} className={icon} />
-            <input name="email" type="email" placeholder="Email" value={form.email} onChange={change} className={input} required />
-          </div>
-
-          <div className="relative">
-            <Lock size={18} className={icon} />
-            <input
-              name="password"
-              type={showPassword ? "text" : "password"}
-              placeholder="Password"
-              value={form.password}
-              onChange={change}
-              className={`${input} pr-11`}
-              required
-            />
-            <button
-              type="button"
-              onClick={() => setShowPassword(!showPassword)}
-              aria-label={showPassword ? "Hide password" : "Show password"}
-              className="absolute right-3 top-1/2 -translate-y-1/2 cursor-pointer rounded p-1 text-gray-500 transition hover:text-indigo-600"
-            >
-              {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
-            </button>
-          </div>
-
           {isRegister && (
+            <div className="animate-fade">
+              <div className="relative">
+                <User size={18} className={icon} />
+                <input name="name" placeholder="Name" value={form.name} onChange={change} className={fieldClass("name")} aria-invalid={!!errors.name} required />
+              </div>
+              <FieldError text={errors.name} />
+            </div>
+          )}
+
+          <div>
+            <div className="relative">
+              <Mail size={18} className={icon} />
+              <input name="email" type="email" placeholder="Email" value={form.email} onChange={change} className={fieldClass("email")} aria-invalid={!!errors.email} required />
+            </div>
+            <FieldError text={errors.email} />
+          </div>
+
+          <div>
+            <div className="relative">
+              <Lock size={18} className={icon} />
+              <input
+                name="password"
+                type={showPassword ? "text" : "password"}
+                placeholder="Password"
+                value={form.password}
+                onChange={change}
+                className={`${fieldClass("password")} pr-11`}
+                aria-invalid={!!errors.password}
+                required
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword(!showPassword)}
+                aria-label={showPassword ? "Hide password" : "Show password"}
+                className="absolute right-3 top-1/2 -translate-y-1/2 cursor-pointer rounded p-1 text-gray-500 transition hover:text-indigo-600"
+              >
+                {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+              </button>
+            </div>
+            <FieldError text={errors.password} />
+          </div>
+
+          {isRegister && !errors.password && (
             <p className="animate-fade text-xs text-gray-500">At least 6 characters, with a number and a special character.</p>
           )}
 
